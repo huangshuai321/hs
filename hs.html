@@ -1,1 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Photo Gallery</title>
+    <meta name="description" content="Responsive photo gallery with lightbox" />
+    <style>
+      :root {
+        --bg: #0f1220;
+        --panel: #161a2e;
+        --text: #e9edf1;
+        --muted: #a6b0c3;
+        --brand: #6ea8fe;
+        --brand-2: #9b8cff;
+        --shadow: 0 8px 30px rgba(0,0,0,0.35);
+        --radius: 14px;
+      }
 
+      html, body {
+        height: 100%;
+      }
+
+      body {
+        margin: 0;
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans,
+          Helvetica Neue, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        background: radial-gradient(1200px 800px at 10% 10%, rgba(110,168,254,0.12), transparent 60%),
+                    radial-gradient(1000px 700px at 90% 0%, rgba(155,140,255,0.12), transparent 50%),
+                    var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 28px 20px 60px;
+      }
+
+      header.site-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .logo {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: linear-gradient(135deg, var(--brand), var(--brand-2));
+        box-shadow: var(--shadow);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 24px;
+        letter-spacing: 0.3px;
+      }
+
+      .subtitle {
+        color: var(--muted);
+        margin: 4px 0 0;
+        font-size: 14px;
+      }
+
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .button {
+        appearance: none;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+        color: var(--text);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-size: 14px;
+        cursor: pointer;
+        transition: transform .15s ease, background .2s ease, border-color .2s ease;
+      }
+
+      .button:hover {
+        border-color: rgba(255,255,255,0.22);
+        transform: translateY(-1px);
+        background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
+      }
+
+      .search {
+        flex: 1 1 auto;
+        min-width: 160px;
+        max-width: 360px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.04);
+        padding: 10px 12px;
+        border-radius: 10px;
+      }
+
+      .search input {
+        flex: 1;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: var(--text);
+        font-size: 14px;
+      }
+
+      .gallery {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 14px;
+      }
+
+      .card {
+        position: relative;
+        background: var(--panel);
+        border: 1px solid rgba(255,255,255,0.08);
+        border-radius: var(--radius);
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+
+      .thumb {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 4/3;
+        overflow: hidden;
+        background: linear-gradient(135deg, rgba(110,168,254,0.08), rgba(155,140,255,0.08));
+      }
+
+      .thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        transform: scale(1.02);
+        transition: transform .35s ease;
+      }
+
+      .card:hover .thumb img {
+        transform: scale(1.06);
+      }
+
+      .caption {
+        padding: 10px 12px 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .caption .text {
+        color: var(--muted);
+        font-size: 13px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .badge {
+        font-size: 11px;
+        color: var(--text);
+        background: rgba(255,255,255,0.06);
+        border: 1px solid rgba(255,255,255,0.1);
+        padding: 4px 8px;
+        border-radius: 999px;
+      }
+
+      /* Lightbox */
+      .lightbox {
+        position: fixed;
+        inset: 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(3,6,16,0.82);
+        backdrop-filter: blur(6px);
+        z-index: 50;
+      }
+
+      .lightbox.open { display: flex; }
+
+      .lightbox-inner {
+        position: relative;
+        width: clamp(280px, 92vw, 1200px);
+        max-height: 88vh;
+        display: grid;
+        grid-template-rows: 1fr auto;
+        gap: 12px;
+      }
+
+      .lightbox-media {
+        position: relative;
+        border-radius: 14px;
+        overflow: hidden;
+        background: #0b0e1a;
+        border: 1px solid rgba(255,255,255,0.12);
+        box-shadow: var(--shadow);
+      }
+
+      .lightbox-media img {
+        width: 100%;
+        height: 70vh;
+        object-fit: contain;
+        background: #0b0e1a;
+        display: block;
+      }
+
+      .lightbox-controls {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .lightbox-controls .meta {
+        color: var(--muted);
+        font-size: 14px;
+      }
+
+      .icon-btn {
+        appearance: none;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.06);
+        color: var(--text);
+        border-radius: 10px;
+        width: 38px;
+        height: 38px;
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: transform .15s ease, background .2s ease, border-color .2s ease;
+      }
+
+      .icon-btn:hover {
+        border-color: rgba(255,255,255,0.22);
+        transform: translateY(-1px);
+        background: rgba(255,255,255,0.1);
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (max-width: 600px) {
+        h1 { font-size: 20px; }
+        .subtitle { font-size: 12px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header class="site-header">
+        <div class="title">
+          <div class="logo" aria-hidden="true"></div>
+          <div>
+            <h1>Photo Gallery</h1>
+            <p class="subtitle">Responsive grid with lightbox and keyboard navigation</p>
+          </div>
+        </div>
+        <div class="toolbar">
+          <label class="search" title="Filter by caption or tag">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M21 21l-4.35-4.35" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.7"/></svg>
+            <input id="search" type="search" placeholder="Search photos..." autocomplete="off" />
+          </label>
+          <button class="button" id="shuffle" title="Shuffle order">Shuffle</button>
+        </div>
+      </header>
+
+      <main>
+        <section id="gallery" class="gallery" aria-label="Photo gallery"></section>
+      </main>
+    </div>
+
+    <!-- Lightbox -->
+    <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption">
+      <div class="lightbox-inner">
+        <div class="lightbox-media">
+          <img id="lightbox-image" alt="" />
+        </div>
+        <div class="lightbox-controls">
+          <div class="meta">
+            <span id="lightbox-caption"></span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button class="icon-btn" id="prev" title="Previous (←)"><span class="sr-only">Previous</span>⟨</button>
+            <button class="icon-btn" id="next" title="Next (→)"><span class="sr-only">Next</span>⟩</button>
+            <a class="icon-btn" id="download" title="Open original in new tab" target="_blank" rel="noopener" aria-label="Open original">↗</a>
+            <button class="icon-btn" id="close" title="Close (Esc)"><span class="sr-only">Close</span>✕</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Configure your images here. You can replace URLs with local paths like "images/mountain.jpg".
+      const images = [
+        { src: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?q=80&w=1600&auto=format&fit=crop", caption: "Mountain sunrise", tags: ["nature", "mountain", "sunrise"] },
+        { src: "https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?q=80&w=1600&auto=format&fit=crop", caption: "Forest pathway", tags: ["forest", "path"] },
+        { src: "https://images.unsplash.com/photo-1491553895911-0055eca6402d?q=80&w=1600&auto=format&fit=crop", caption: "Ocean cliffs", tags: ["ocean", "cliffs"] },
+        { src: "https://images.unsplash.com/photo-1519681393784-d120267933ba?q=80&w=1600&auto=format&fit=crop", caption: "Northern lights", tags: ["aurora", "night"] },
+        { src: "https://images.unsplash.com/photo-1517816743773-6e0fd518b4a6?q=80&w=1600&auto=format&fit=crop", caption: "Desert dunes", tags: ["desert", "dunes"] },
+        { src: "https://images.unsplash.com/photo-1482192505345-5655af888cc4?q=80&w=1600&auto=format&fit=crop", caption: "City skyline", tags: ["city", "skyline"] },
+        { src: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?q=80&w=1600&auto=format&fit=crop", caption: "Snowy peak", tags: ["snow", "mountain"] },
+        { src: "https://images.unsplash.com/photo-1521207418485-99c705420785?q=80&w=1600&auto=format&fit=crop", caption: "Lavender field", tags: ["field", "flowers"] },
+        { src: "https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?q=80&w=1600&auto=format&fit=crop", caption: "Golden beach", tags: ["beach", "sunset"] },
+        { src: "https://images.unsplash.com/photo-1502082553048-f009c37129b9?q=80&w=1600&auto=format&fit=crop", caption: "Countryside road", tags: ["road", "countryside"] },
+      ];
+
+      const galleryEl = document.getElementById("gallery");
+      const searchEl = document.getElementById("search");
+      const shuffleBtn = document.getElementById("shuffle");
+      const lightboxEl = document.getElementById("lightbox");
+      const lightboxImage = document.getElementById("lightbox-image");
+      const lightboxCaption = document.getElementById("lightbox-caption");
+      const downloadLink = document.getElementById("download");
+      const btnPrev = document.getElementById("prev");
+      const btnNext = document.getElementById("next");
+      const btnClose = document.getElementById("close");
+
+      let currentIndex = -1;
+      let filtered = images.slice();
+
+      function escapeHtml(text) {
+        return text.replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]));
+      }
+
+      function createCard(image, index) {
+        const article = document.createElement("article");
+        article.className = "card";
+        article.innerHTML = `
+          <div class="thumb">
+            <img src="${image.src}" alt="${escapeHtml(image.caption || "Photo")}" loading="lazy" referrerpolicy="no-referrer" />
+          </div>
+          <div class="caption">
+            <div class="text" title="${escapeHtml(image.caption || "")}" >${escapeHtml(image.caption || "Untitled")}</div>
+            ${image.tags?.length ? `<span class="badge">${escapeHtml(image.tags[0])}</span>` : ""}
+          </div>
+        `;
+        article.addEventListener("click", () => openLightbox(index));
+        return article;
+      }
+
+      function renderGallery() {
+        galleryEl.innerHTML = "";
+        filtered.forEach((img, idx) => {
+          const card = createCard(img, idx);
+          galleryEl.appendChild(card);
+        });
+      }
+
+      function openLightbox(indexInFiltered) {
+        currentIndex = indexInFiltered;
+        const item = filtered[currentIndex];
+        if (!item) return;
+        lightboxImage.src = item.src;
+        lightboxImage.alt = item.caption || "Photo";
+        lightboxCaption.textContent = item.caption || "";
+        downloadLink.href = item.src;
+        lightboxEl.classList.add("open");
+        document.body.style.overflow = "hidden";
+      }
+
+      function closeLightbox() {
+        lightboxEl.classList.remove("open");
+        document.body.style.overflow = "";
+        currentIndex = -1;
+      }
+
+      function showNext(delta) {
+        if (!filtered.length) return;
+        currentIndex = (currentIndex + delta + filtered.length) % filtered.length;
+        openLightbox(currentIndex);
+      }
+
+      function applyFilter(query) {
+        const q = query.trim().toLowerCase();
+        if (!q) {
+          filtered = images.slice();
+        } else {
+          filtered = images.filter(img => {
+            const hay = `${img.caption || ""} ${(img.tags || []).join(" ")}`.toLowerCase();
+            return hay.includes(q);
+          });
+        }
+        renderGallery();
+      }
+
+      // Wire up events
+      searchEl.addEventListener("input", (e) => applyFilter(e.target.value));
+      shuffleBtn.addEventListener("click", () => {
+        for (let i = filtered.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+        }
+        renderGallery();
+      });
+
+      btnPrev.addEventListener("click", () => showNext(-1));
+      btnNext.addEventListener("click", () => showNext(1));
+      btnClose.addEventListener("click", closeLightbox);
+      lightboxEl.addEventListener("click", (e) => {
+        if (e.target === lightboxEl) closeLightbox();
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (!lightboxEl.classList.contains("open")) return;
+        if (e.key === "Escape") closeLightbox();
+        if (e.key === "ArrowRight") showNext(1);
+        if (e.key === "ArrowLeft") showNext(-1);
+      });
+
+      // Initial render
+      renderGallery();
+    </script>
+  </body>
+  </html>
